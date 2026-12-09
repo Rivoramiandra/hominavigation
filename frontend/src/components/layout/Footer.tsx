@@ -7,7 +7,7 @@ function Footer() {
       <div className="footer-container">
         <div className="footer-brand">
           <HeartPulse size={20} />
-          <span>HOMI Navigation</span>
+          {/* <span>HOMI Navigation</span> */}
         </div>
 
         <p>

@@ -2,7 +2,6 @@
 import { Routes, Route } from 'react-router-dom'
 
 import Header from './components/layout/Header'
-import Footer from './components/layout/Footer'
 
 import Accueil from './pages/Accueil'
 import Recherche from './pages/Recherche'
@@ -24,8 +23,6 @@ function App() {
           <Route path="/carte" element={<CarteGenerale />} />
         </Routes>
       </main>
-
-      <Footer />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 
 import { MapPin, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { Service } from '../../data/services'
+import type { Service } from '../../types/index'
 
 interface ServiceCardProps {
   service: Service
@@ -9,15 +9,24 @@ interface ServiceCardProps {
 
 function ServiceCard({ service }: ServiceCardProps) {
   return (
-    <Link to={`/services/${service.id}`} className="service-card">
+    <Link
+      to={`/services/${service.id}`}
+      className="service-card"
+    >
       <div className="service-card-icon">
         <MapPin size={22} />
       </div>
 
       <div className="service-card-content">
-        <span className="service-category">{service.categorie}</span>
+        <span className="service-category">
+          {service.categorie || 'Service hospitalier'}
+        </span>
+
         <h3>{service.nom}</h3>
-        <p>{service.description}</p>
+
+        <p>
+          {service.description || service.batiment}
+        </p>
       </div>
 
       <div className="service-card-arrow">

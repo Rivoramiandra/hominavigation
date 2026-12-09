@@ -1,6 +1,6 @@
 
 import { Search, X } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useState, type FormEvent } from 'react'
 
 interface SearchBarProps {
@@ -12,16 +12,36 @@ function SearchBar({
   placeholder = 'Rechercher un service hospitalier...',
   large = false,
 }: SearchBarProps) {
-  const [query, setQuery] = useState('')
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+
+  const [query, setQuery] = useState(searchParams.get('q') || '')
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const value = query.trim()
+    const search = query.trim()
 
-    if (value) {
-      navigate(`/recherche?q=${encodeURIComponent(value)}`)
+    navigate(
+      search
+        ? `/recherche?q=${encodeURIComponent(search)}`
+        : '/recherche'
+    )
+  }
+
+  const handleChange = (value: string) => {
+    setQuery(value)
+
+    // Filtrage dynamique uniquement sur la page Recherche
+    if (window.location.pathname === '/recherche') {
+      const search = value.trim()
+
+      navigate(
+        search
+          ? `/recherche?q=${encodeURIComponent(search)}`
+          : '/recherche',
+        { replace: true }
+      )
     }
   }
 
@@ -35,7 +55,7 @@ function SearchBar({
       <input
         type="text"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => handleChange(event.target.value)}
         placeholder={placeholder}
         aria-label="Rechercher un service"
       />
@@ -44,7 +64,7 @@ function SearchBar({
         <button
           type="button"
           className="clear-search"
-          onClick={() => setQuery('')}
+          onClick={() => handleChange('')}
           aria-label="Effacer la recherche"
         >
           <X size={18} />

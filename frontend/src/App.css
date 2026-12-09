@@ -614,7 +614,6 @@
   height: 100%;
   min-height: 400px;
   overflow: hidden;
-  border-radius: 16px;
   background: #f1f5f9;
 }
 
@@ -768,6 +767,15 @@
   margin: 0 auto;
   padding: 35px 0 60px;
 }
+/* LISTE DES SERVICES : 2 COLONNES */
+
+.services-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  width: 100%;
+  margin-top: 25px;
+}
 
 .back-link {
   display: inline-flex;
@@ -910,5 +918,238 @@
 @media (max-width: 600px) {
   .hero-search-button {
     width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .search-page {
+    width: calc(100% - 24px);
+  }
+
+  .services-list {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+
+/* =================================
+   PAGE LOCALISATION
+================================= */
+
+.location-page {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - 72px);
+  min-height: 450px;
+  overflow: hidden;
+  background: #edf2f7;
+}
+
+/* Carte sur toute la surface disponible */
+
+.location-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.location-map > * {
+  width: 100%;
+  height: 100%;
+}
+
+/* Overlay des informations */
+
+.location-overlay {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  z-index: 10;
+  width: 370px;
+  max-width: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Bouton retour */
+
+.location-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding: 10px 15px;
+  color: #24476d;
+  background: #ffffff;
+  border: 1px solid #e7edf4;
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 3px 15px rgba(30, 55, 80, 0.10);
+  transition: 0.2s;
+}
+
+.location-back:hover {
+  color: #2474c7;
+  transform: translateX(-3px);
+}
+
+/* Carte des informations */
+
+.location-info-card {
+  padding: 23px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #e8eef5;
+  border-radius: 17px;
+  box-shadow: 0 8px 35px rgba(27, 52, 78, 0.15);
+  backdrop-filter: blur(12px);
+  margin-top: 15vh;
+}
+
+.location-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.location-pin-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #2474c7;
+  background: #edf5ff;
+  border-radius: 13px;
+}
+
+.location-eyebrow {
+  color: #299b7b;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+}
+
+.location-card-heading h1 {
+  margin: 5px 0 0;
+  color: #24476d;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.location-description {
+  margin: 17px 0;
+  color: #77869a;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.location-divider {
+  height: 1px;
+  background: #edf1f5;
+  margin: 17px 0;
+}
+
+/* Informations bâtiment, étage et porte */
+
+.location-details {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.location-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.location-detail-icon {
+  width: 39px;
+  height: 39px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #2474c7;
+  background: #f0f6fd;
+  border-radius: 11px;
+}
+
+.location-detail div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.location-detail small {
+  color: #8b9aab;
+  font-size: 11px;
+}
+
+.location-detail strong {
+  color: #24476d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.location-map-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 19px;
+  padding-top: 15px;
+  border-top: 1px solid #edf1f5;
+  color: #299b7b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Chargement et erreurs */
+
+.location-status {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  color: #24476d;
+  text-align: center;
+}
+
+/* Responsive */
+
+@media (max-width: 600px) {
+  .location-page {
+    height: calc(100dvh - 60px);
+  }
+
+  .location-overlay {
+    top: 12px;
+    left: 12px;
+    width: calc(100% - 24px);
+    max-width: none;
+    gap: 10px;
+  }
+
+  .location-info-card {
+    padding: 17px;
+    border-radius: 14px;
+  }
+
+  .location-card-heading h1 {
+    font-size: 17px;
+  }
+
+  .location-description {
+    margin: 12px 0;
+  }
+
+  .location-details {
+    gap: 11px;
   }
 }

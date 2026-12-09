@@ -1,99 +1,165 @@
 
-import { useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { Search, MapPin, ArrowLeft, X } from 'lucide-react'
-import { services } from '../data/services'
+import { ArrowLeft, Search } from 'lucide-react'
+
+import SearchBar from '../components/common/SearchBar'
 import ServiceCard from '../components/common/ServiceCard'
 
+import { getServices } from '../services/serviceService'
+import type { Service } from '../types/index'
+
 function Recherche() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const query = searchParams.get('q') || ''
+  const [searchParams] = useSearchParams()
 
-  const filteredServices = useMemo(() => {
-    const normalizedQuery = query.toLowerCase().trim()
+  const query =
+    searchParams.get('q')?.trim().toLowerCase() || ''
 
-    if (!normalizedQuery) return services
+  const [services, setServices] = useState<Service[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-    return services.filter((service) =>
-      [
-        service.nom,
-        service.description,
-        service.categorie,
-        service.batiment,
-      ].some((value) => value.toLowerCase().includes(normalizedQuery)),
-    )
-  }, [query])
+  // ==========================================================
+  // CHARGEMENT DES SERVICES
+  // ==========================================================
 
-  const handleChange = (value: string) => {
-    if (value.trim()) {
-      setSearchParams({ q: value })
-    } else {
-      setSearchParams({})
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadServices() {
+      try {
+        setLoading(true)
+        setError('')
+
+        const data = await getServices(controller.signal)
+
+        if (controller.signal.aborted) return
+
+        // Vérification des données reçues
+        console.log('Services récupérés :', data)
+
+        // Écarter les services sans identifiant valide
+        const validServices = data.filter(
+          (service) =>
+            service.id !== undefined &&
+            service.id !== null &&
+            String(service.id).trim() !== '' &&
+            service.id !== 'undefined'
+        )
+
+        console.log('Services avec identifiant valide :', validServices)
+
+        setServices(validServices)
+
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          console.error(
+            'Erreur chargement services :',
+            err
+          )
+
+          setError(
+            'Impossible de charger les services hospitaliers.'
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
+      }
     }
-  }
+
+    loadServices()
+
+    return () => {
+      controller.abort()
+    }
+  }, [])
+
+  // ==========================================================
+  // FILTRAGE DES SERVICES
+  // ==========================================================
+
+  const filteredServices = services.filter((service) => {
+    const searchableText = [
+      service.nom,
+      service.batiment,
+      service.niveau,
+      service.categorie,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+
+    return searchableText.includes(query)
+  })
+
+  // ==========================================================
+  // AFFICHAGE
+  // ==========================================================
 
   return (
-    <div className="search-page">
-      <Link to="/" className="back-link">
-        <ArrowLeft size={18} />
-        Retour à l'accueil
-      </Link>
+    <main className="search-page">
 
-      <section className="search-page-heading">
-        <span className="page-eyebrow">
-          <MapPin size={16} />
-          ANNUAIRE DES SERVICES
-        </span>
+      {/* EN-TÊTE */}
+      <div className="search-page-header">
 
-        <h1>Quel service recherchez-vous ?</h1>
-        <p>
-          Recherchez un service pour découvrir sa localisation
-          dans le centre hospitalier.
-        </p>
-      </section>
+        <Link to="/" className="back-link">
+          <ArrowLeft size={18} />
+          Retour à l'accueil
+        </Link>
 
-      <div className="search-page-input">
-        <Search size={21} />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => handleChange(event.target.value)}
-          placeholder="Exemple : Laboratoire, Radiologie..."
-          aria-label="Rechercher un service"
+        <SearchBar
+          large
+          placeholder="Rechercher un service hospitalier..."
         />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setSearchParams({})}
-            aria-label="Effacer la recherche"
-          >
-            <X size={19} />
-          </button>
+
+      </div>
+
+      {/* RÉSULTATS */}
+      <section className="search-results">
+
+        {/* CHARGEMENT */}
+        {loading && (
+          <p>Chargement des services...</p>
         )}
-      </div>
 
-      <div className="search-results-heading">
-        <h2>{query ? 'Résultats de recherche' : 'Tous les services'}</h2>
-        <span>{filteredServices.length} service(s)</span>
-      </div>
+        {/* ERREUR */}
+        {!loading && error && (
+          <p className="error-message">
+            {error}
+          </p>
+        )}
 
-      {filteredServices.length > 0 ? (
-        <div className="services-grid">
-          {filteredServices.map((service) => (
-            <ServiceCard key={service.id} service={service} />
-          ))}
-        </div>
-      ) : (
-        <div className="empty-search">
-          <Search size={35} />
-          <h3>Aucun service trouvé</h3>
-          <p>Essayez avec un autre nom de service.</p>
-          <button type="button" onClick={() => setSearchParams({})}>
-            Voir tous les services
-          </button>
-        </div>
-      )}
-    </div>
+        {/* AUCUN RÉSULTAT */}
+        {!loading && !error && filteredServices.length === 0 && (
+          <div className="empty-state">
+            <Search size={32} />
+
+            <h3>Aucun service trouvé</h3>
+
+            <p>
+              Essayez avec un autre nom de service.
+            </p>
+          </div>
+        )}
+
+        {/* LISTE DES SERVICES */}
+        {!loading && !error && filteredServices.length > 0 && (
+          <div className="services-list">
+
+            {filteredServices.map((service) => (
+              <ServiceCard
+                key={service.id}
+                service={service}
+              />
+            ))}
+
+          </div>
+        )}
+
+      </section>
+    </main>
   )
 }
 
