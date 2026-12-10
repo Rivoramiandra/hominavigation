@@ -1,5 +1,5 @@
 
-import { MapPin, ArrowRight } from 'lucide-react'
+import { MapPin, ArrowRight, Building2, Layers } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Service } from '../../types/index'
 
@@ -22,11 +22,27 @@ function ServiceCard({ service }: ServiceCardProps) {
           {service.categorie || 'Service hospitalier'}
         </span>
 
-        <h3>{service.nom}</h3>
+        <h3>{service.nom || 'Service sans nom'}</h3>
 
-        <p>
-          {service.description || service.batiment}
-        </p>
+        <div className="service-card-location">
+          {service.batiment && (
+            <span>
+              <Building2 size={15} />
+              Bâtiment {service.batiment}
+            </span>
+          )}
+
+          {service.niveau && (
+            <span>
+              <Layers size={15} />
+              {service.niveau}
+            </span>
+          )}
+        </div>
+
+        {service.description && (
+          <p>{service.description}</p>
+        )}
       </div>
 
       <div className="service-card-arrow">

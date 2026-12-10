@@ -11,7 +11,7 @@ class ServiceSerializer(serializers.ModelSerializer):
         fields = [
             'fid',
             'nom',
-            'code_batiment',
+            'abr',
             'niveau',
             'geometry',
         ]

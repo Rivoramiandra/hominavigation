@@ -6,7 +6,6 @@ import {
   MapPin,
   Building2,
   Layers,
-  DoorOpen,
   ArrowLeft,
 } from 'lucide-react'
 
@@ -20,6 +19,10 @@ function Localisation() {
   const [service, setService] = useState<Service | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  // ==========================================================
+  // RÉCUPÉRATION DU SERVICE
+  // ==========================================================
 
   useEffect(() => {
     const controller = new AbortController()
@@ -38,7 +41,7 @@ function Localisation() {
         if (!controller.signal.aborted) {
           setService(selectedService ?? null)
         }
-      } catch (err) {
+      } catch {
         if (!controller.signal.aborted) {
           setError(
             'Impossible de récupérer les informations du service.'
@@ -58,9 +61,7 @@ function Localisation() {
       setLoading(false)
     }
 
-    return () => {
-      controller.abort()
-    }
+    return () => controller.abort()
   }, [id])
 
   // ==========================================================
@@ -76,7 +77,7 @@ function Localisation() {
   }
 
   // ==========================================================
-  // ERREUR OU SERVICE INTROUVABLE
+  // ERREUR
   // ==========================================================
 
   if (error || !service) {
@@ -98,18 +99,18 @@ function Localisation() {
   }
 
   // ==========================================================
-  // AFFICHAGE DE LA LOCALISATION
+  // AFFICHAGE
   // ==========================================================
 
   return (
     <main className="location-page">
 
-      {/* Carte hospitalière et itinéraire */}
+      {/* CARTE AVEC LES 9 COUCHES GEOJSON */}
       <section className="location-map">
         <CarteHopital serviceId={Number(service.id)} />
       </section>
 
-      {/* Informations flottantes */}
+      {/* INFORMATIONS DU SERVICE */}
       <div className="location-overlay">
 
         <Link to="/recherche" className="location-back">
@@ -119,6 +120,7 @@ function Localisation() {
 
         <article className="location-info-card">
 
+          {/* EN-TÊTE */}
           <div className="location-card-heading">
 
             <div className="location-pin-icon">
@@ -135,6 +137,7 @@ function Localisation() {
 
           </div>
 
+          {/* DESCRIPTION */}
           <p className="location-description">
             {service.description ||
               'Retrouvez la localisation de ce service sur le plan de l’hôpital.'}
@@ -142,6 +145,7 @@ function Localisation() {
 
           <div className="location-divider" />
 
+          {/* INFORMATIONS DE LOCALISATION */}
           <div className="location-details">
 
             <div className="location-detail">
@@ -150,8 +154,10 @@ function Localisation() {
               </div>
 
               <div>
-                <small>Bâtiment</small>
-                <strong>{service.batiment || 'Non renseigné'}</strong>
+                <small>Code bâtiment</small>
+                <strong>
+                  {service.batiment || 'Non renseigné'}
+                </strong>
               </div>
             </div>
 
@@ -161,27 +167,21 @@ function Localisation() {
               </div>
 
               <div>
-                <small>Étage</small>
-                <strong>{service.niveau || 'Non renseigné'}</strong>
-              </div>
-            </div>
-
-            <div className="location-detail">
-              <div className="location-detail-icon">
-                <DoorOpen size={19} />
-              </div>
-
-              <div>
-                <small>Porte</small>
-                <strong>{service.porte || 'Non renseignée'}</strong>
+                <small>Niveau</small>
+                <strong>
+                  {service.niveau || 'Non renseigné'}
+                </strong>
               </div>
             </div>
 
           </div>
 
+          {/* INDICATION */}
           <div className="location-map-hint">
             <MapPin size={15} />
-            <span>Localisation sur le plan hospitalier</span>
+            <span>
+              Position du service et itinéraire sur le plan hospitalier
+            </span>
           </div>
 
         </article>

@@ -4,27 +4,43 @@ import math
 import networkx as nx
 
 from django.db import connection
-from django.contrib.gis.geos import GEOSGeometry, LineString, Point
+from django.contrib.gis.geos import GEOSGeometry, LineString
 
 from .models import Service
 
 
-# Coordonnées fixes du début de l'itinéraire principal.
-# Ordre : longitude, latitude.
-POINT_DEPART = (
-    47.5423100303094,
-    -18.898964476270706,
-)
-
-# Distance maximale autorisée entre un point et le réseau.
-# Les deux services éloignés de 14,684 m et 21,320 m
-# ne seront donc pas raccordés artificiellement.
+# Distance maximale autorisée entre un point et le réseau (en mètres).
 MAX_SNAP_DISTANCE = 1.0
 
 
 def coord_key(x, y):
     """Normalise les coordonnées pour identifier les nœuds."""
     return (round(float(x), 3), round(float(y), 3))
+
+
+def get_start_point():
+    """
+    Récupère automatiquement le premier point de l'itinéraire fid=1.
+    Les coordonnées sont stockées en EPSG:3857 dans PostgreSQL.
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT ST_AsText(ST_StartPoint(geometry))
+            FROM itineraire
+            WHERE fid = 1
+              AND geometry IS NOT NULL
+        """)
+
+        row = cursor.fetchone()
+
+    if not row or not row[0]:
+        raise ValueError(
+            "Impossible de trouver le point de départ "
+            "de l'itinéraire fid=1."
+        )
+
+    return GEOSGeometry(row[0], srid=3857)
 
 
 def get_network_graph():
@@ -41,6 +57,7 @@ def get_network_graph():
             FROM itineraire
             WHERE geometry IS NOT NULL
         """)
+
         row = cursor.fetchone()
 
     if not row or not row[0]:
@@ -166,34 +183,34 @@ def attach_point(graph, point):
 
 def calculate_route(service_id):
     """
-    Calcule le plus court chemin entre l'entrée de l'hôpital
-    et le service demandé.
+    Calcule le plus court chemin entre le premier point
+    de l'itinéraire fid=1 et le service demandé.
     """
 
     try:
         service = Service.objects.get(fid=service_id)
+
     except Service.DoesNotExist:
         raise ValueError("Service introuvable.")
 
     if not service.geometry:
-        raise ValueError("Le service ne possède pas de position GPS.")
+        raise ValueError(
+            "Le service ne possède pas de position GPS."
+        )
 
+    # Construction du réseau.
     graph = get_network_graph()
 
-    # Point de départ en EPSG:3857.
-    start_point = Point(
-        POINT_DEPART[0],
-        POINT_DEPART[1],
-        srid=4326,
-    )
-    start_point.transform(3857)
+    # Départ : premier point de l'itinéraire fid=1.
+    start_point = get_start_point()
 
-    # Point d'arrivée : géométrie PostGIS du service.
+    # Arrivée : position du service.
     end_point = service.geometry.clone()
 
     if end_point.srid != 3857:
         end_point.transform(3857)
 
+    # Raccordement des deux points au réseau.
     start_node = attach_point(graph, start_point)
     end_node = attach_point(graph, end_point)
 
@@ -220,11 +237,13 @@ def calculate_route(service_id):
             "et ce service."
         )
 
+    # Création de la géométrie de l'itinéraire.
     route_geometry = LineString(
         path,
         srid=3857,
     )
 
+    # Conversion en longitude / latitude pour MapLibre.
     route_geometry.transform(4326)
 
     return {

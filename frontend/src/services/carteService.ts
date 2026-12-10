@@ -5,14 +5,31 @@ import type {
   GeoJsonProperties,
 } from 'geojson'
 
+// ============================================================
+// CONFIGURATION API
+// ============================================================
+
 const API_URL = 'http://127.0.0.1:8000/api/services/carte/'
+
+// ============================================================
+// TYPES DES COUCHES GEOJSON
+// ============================================================
 
 export interface CarteGeoJSON {
   batiments: FeatureCollection<Geometry, GeoJsonProperties>
-  espaces_verts: FeatureCollection<Geometry, GeoJsonProperties>
+  bordures_routes: FeatureCollection<Geometry, GeoJsonProperties>
+  enceinte: FeatureCollection<Geometry, GeoJsonProperties>
+  itineraires: FeatureCollection<Geometry, GeoJsonProperties>
+  jardins: FeatureCollection<Geometry, GeoJsonProperties>
+  limites: FeatureCollection<Geometry, GeoJsonProperties>
   parkings: FeatureCollection<Geometry, GeoJsonProperties>
+  routes: FeatureCollection<Geometry, GeoJsonProperties>
   services: FeatureCollection<Geometry, GeoJsonProperties>
 }
+
+// ============================================================
+// RÉCUPÉRER LES DONNÉES CARTOGRAPHIQUES
+// ============================================================
 
 export async function getCarteGeoJSON(
   signal?: AbortSignal,
@@ -23,5 +40,9 @@ export async function getCarteGeoJSON(
     throw new Error(`Erreur API : ${response.status}`)
   }
 
-  return response.json() as Promise<CarteGeoJSON>
+  const data = await response.json() as CarteGeoJSON
+
+  console.log('Couches cartographiques récupérées :', data)
+
+  return data
 }

@@ -15,16 +15,32 @@ import type { Service, ServiceAPI } from '../types'
 const API_URL = 'http://127.0.0.1:8000/api'
 
 // ============================================================
-// TYPES
+// TYPES DES COUCHES CARTOGRAPHIQUES
 // ============================================================
 
 export interface CarteGeoJSON {
   batiments: FeatureCollection<Geometry, GeoJsonProperties>
-  espaces_verts: FeatureCollection<Geometry, GeoJsonProperties>
-  parkings: FeatureCollection<Geometry, GeoJsonProperties>
-  services: FeatureCollection<Geometry, GeoJsonProperties>
+
+  bordures_routes: FeatureCollection<Geometry, GeoJsonProperties>
+
+  enceinte: FeatureCollection<Geometry, GeoJsonProperties>
+
   itineraires: FeatureCollection<Geometry, GeoJsonProperties>
+
+  jardins: FeatureCollection<Geometry, GeoJsonProperties>
+
+  limites: FeatureCollection<Geometry, GeoJsonProperties>
+
+  parkings: FeatureCollection<Geometry, GeoJsonProperties>
+
+  routes: FeatureCollection<Geometry, GeoJsonProperties>
+
+  services: FeatureCollection<Geometry, GeoJsonProperties>
 }
+
+// ============================================================
+// TYPE DE LA RÉPONSE DE L'ITINÉRAIRE
+// ============================================================
 
 export interface ServiceItineraireResponse {
   success: boolean
@@ -57,7 +73,7 @@ export async function getServices(
     id: String(item.fid),
     nom: item.nom ?? 'Service sans nom',
     description: '',
-    batiment: item.code_batiment ?? '',
+    batiment: item.abr ?? '',
     niveau: item.niveau ?? '',
     porte: '',
     categorie: '',
@@ -70,7 +86,7 @@ export async function getServices(
 }
 
 // ============================================================
-// 2. RÉCUPÉRER LES DONNÉES GÉOGRAPHIQUES DE LA CARTE
+// 2. RÉCUPÉRER LES 9 COUCHES DE LA CARTE
 // ============================================================
 
 export async function getCarteGeoJSON(
@@ -86,7 +102,21 @@ export async function getCarteGeoJSON(
     )
   }
 
-  return response.json() as Promise<CarteGeoJSON>
+  const data = await response.json() as CarteGeoJSON
+
+  console.log('Couches cartographiques reçues :', {
+    batiments: data.batiments?.features.length ?? 0,
+    bordures_routes: data.bordures_routes?.features.length ?? 0,
+    enceinte: data.enceinte?.features.length ?? 0,
+    itineraires: data.itineraires?.features.length ?? 0,
+    jardins: data.jardins?.features.length ?? 0,
+    limites: data.limites?.features.length ?? 0,
+    parkings: data.parkings?.features.length ?? 0,
+    routes: data.routes?.features.length ?? 0,
+    services: data.services?.features.length ?? 0,
+  })
+
+  return data
 }
 
 // ============================================================

@@ -9,23 +9,31 @@ from .views import (
 )
 
 urlpatterns = [
-    path('', ServiceListAPIView.as_view(), name='service-list'),
-
+    # Liste des services
     path(
-        'carte/',
+        "",
+        ServiceListAPIView.as_view(),
+        name="service-list",
+    ),
+
+    # Toutes les couches cartographiques
+    path(
+        "carte/",
         carte_geojson,
-        name='carte-geojson',
+        name="carte-geojson",
     ),
 
+    # Calcul d'itinéraire vers un service
     path(
-        '<int:fid>/itineraire/',
+        "<int:fid>/itineraire/",
         service_itineraire,
-        name='service-itineraire',
+        name="service-itineraire",
     ),
 
+    # Détail d'un service
     path(
-        '<int:fid>/',
+        "<int:fid>/",
         ServiceDetailAPIView.as_view(),
-        name='service-detail',
+        name="service-detail",
     ),
 ]

@@ -2,7 +2,7 @@
 export interface ServiceAPI {
   fid: number
   nom: string | null
-  code_batiment: string | null
+  abr: string | null
   niveau: string | null
   geometry: {
     type: 'Point'
