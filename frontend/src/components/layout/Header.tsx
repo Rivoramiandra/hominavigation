@@ -1,6 +1,5 @@
-
 import { Link } from 'react-router-dom'
-import { Hospital } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 
 function Header() {
   return (
@@ -8,12 +7,12 @@ function Header() {
       <div className="header-container">
         <Link to="/" className="brand">
           <div className="brand-icon">
-            <Hospital size={25} />
+            <MapPin size={25} />
           </div>
 
           <div className="brand-text">
-            <span>HOMI</span>
-            <small>NAVIGATION</small>
+            <span>HomiMap</span>
+            <small>Centre Hospitalier de Soavinandriana(CENHOSOA)</small>
           </div>
         </Link>
       </div>

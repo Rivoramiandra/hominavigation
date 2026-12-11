@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -19,10 +18,6 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 
 maplibregl.setWorkerUrl(workerUrl)
 
-// ============================================================
-// PROPRIÉTÉS
-// ============================================================
-
 interface CarteHopitalProps {
   className?: string
   serviceId?: number | null
@@ -33,14 +28,121 @@ type RouteFeatureCollection = FeatureCollection<
   GeoJsonProperties
 >
 
+interface CarteGeoJSONWithPointsCles {
+  batiments: GeoJSON.GeoJSON
+  bordures_routes: GeoJSON.GeoJSON
+  enceinte: GeoJSON.GeoJSON
+  itineraires: GeoJSON.GeoJSON
+  jardins: GeoJSON.GeoJSON
+  limites: GeoJSON.GeoJSON
+  parkings: GeoJSON.GeoJSON
+  routes: GeoJSON.GeoJSON
+  services: GeoJSON.GeoJSON
+  points_cles?: GeoJSON.GeoJSON
+}
+
 const EMPTY_ROUTE: RouteFeatureCollection = {
   type: 'FeatureCollection',
   features: [],
 }
 
-// ============================================================
-// COMPOSANT CARTE
-// ============================================================
+const GLYPHS_URL =
+  'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'
+const FONT_BOLD = ['Open Sans Bold']
+
+const FILL_BATIMENT: maplibregl.ExpressionSpecification = [
+  'match',
+  ['get', 'teinte'],
+  'beige', '#D9B77C',
+  'orange', '#E8823A',
+  'brun', '#8B4A3C',
+  'kaki', '#C3BB85',
+  'annexe', '#F0E27A',
+  '#D9B77C',
+]
+
+type ImageDataLike = ImageData
+
+function dessinerImage(
+  largeur: number,
+  hauteur: number,
+  dessiner: (ctx: CanvasRenderingContext2D) => void,
+): ImageDataLike {
+  const canvas = document.createElement('canvas')
+  canvas.width = largeur
+  canvas.height = hauteur
+  const ctx = canvas.getContext('2d')!
+  dessiner(ctx)
+  return ctx.getImageData(0, 0, largeur, hauteur)
+}
+
+const PR = 2
+
+function ajouterImages(map: maplibregl.Map) {
+  const add = (id: string, img: ImageDataLike) => {
+    if (!map.hasImage(id)) map.addImage(id, img, { pixelRatio: PR })
+  }
+
+  const pas = 12
+  add(
+    'hachures-parking',
+    dessinerImage(pas * PR, pas * PR, (ctx) => {
+      const n = pas * PR
+      ctx.strokeStyle = '#D0D0CA'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      for (const k of [-n, 0, n]) {
+        ctx.moveTo(k, n)
+        ctx.lineTo(k + n, 0)
+      }
+      ctx.stroke()
+    }),
+  )
+
+  add(
+    'pc-heliport',
+    dessinerImage(30 * PR, 30 * PR, (ctx) => {
+      const c = 15 * PR
+      ctx.beginPath()
+      ctx.arc(c, c, 13 * PR - 1, 0, Math.PI * 2)
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fill()
+      ctx.lineWidth = 1.9 * PR
+      ctx.strokeStyle = '#4A4A4A'
+      ctx.stroke()
+    }),
+  )
+
+  add(
+    'pc-vous-etes-ici',
+    dessinerImage(24 * PR, 24 * PR, (ctx) => {
+      ctx.strokeStyle = '#E02020'
+      ctx.lineWidth = 3.78 * PR
+      ctx.lineCap = 'butt'
+      ctx.beginPath()
+      ctx.moveTo(4 * PR, 4 * PR)
+      ctx.lineTo(20 * PR, 20 * PR)
+      ctx.moveTo(20 * PR, 4 * PR)
+      ctx.lineTo(4 * PR, 20 * PR)
+      ctx.stroke()
+    }),
+  )
+
+  add(
+    'pc-fleche',
+    dessinerImage(24 * PR, 24 * PR, (ctx) => {
+      ctx.strokeStyle = '#E02020'
+      ctx.lineWidth = 3 * PR
+      ctx.lineJoin = 'miter'
+      ctx.lineCap = 'butt'
+      ctx.beginPath()
+      ctx.moveTo(6 * PR, 4 * PR)
+      ctx.lineTo(19 * PR, 12 * PR)
+      ctx.lineTo(6 * PR, 20 * PR)
+      ctx.stroke()
+    }),
+  )
+}
 
 function CarteHopital({
   className,
@@ -53,10 +155,6 @@ function CarteHopital({
     useRef<maplibregl.Marker | null>(null)
 
   const [mapReady, setMapReady] = useState(false)
-
-  // ==========================================================
-  // ICÔNE DE DESTINATION
-  // ==========================================================
 
   const creerIconeDestination = () => {
     const element = document.createElement('div')
@@ -93,19 +191,15 @@ function CarteHopital({
     return element
   }
 
-  // ==========================================================
-  // INITIALISATION DE LA CARTE
-  // ==========================================================
-
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return
 
     const map = new maplibregl.Map({
       container: mapContainer.current,
 
-      // AUCUN FOND DE CARTE EXTERNE
       style: {
         version: 8,
+        glyphs: GLYPHS_URL,
         sources: {},
         layers: [],
       },
@@ -119,8 +213,7 @@ function CarteHopital({
 
     mapRef.current = map
 
-    // Fond de carte beige
-    map.setMaxBounds(undefined as any)
+    map.setMaxBounds(null)
 
     map.addControl(
       new maplibregl.NavigationControl({
@@ -133,19 +226,13 @@ function CarteHopital({
 
     const controller = new AbortController()
 
-    // ========================================================
-    // CHARGEMENT DES DONNÉES GEOJSON
-    // ========================================================
-
     map.on('load', async () => {
       try {
-        const data = await getCarteGeoJSON(controller.signal)
+        const data = (await getCarteGeoJSON(
+          controller.signal,
+        )) as CarteGeoJSONWithPointsCles
 
-        if (controller.signal.aborted) return
-
-        // ----------------------------------------------------
-        // SOURCES GEOJSON : LES 9 COUCHES
-        // ----------------------------------------------------
+        if (controller.signal.aborted || !mapRef.current) return
 
         map.addSource('batiments', {
           type: 'geojson',
@@ -192,15 +279,20 @@ function CarteHopital({
           data: data.services,
         })
 
-        // Source de l'itinéraire sélectionné
+        const pointsCles = data.points_cles
+        if (pointsCles) {
+          map.addSource('points-cles', {
+            type: 'geojson',
+            data: pointsCles,
+          })
+        }
+
+        ajouterImages(map)
+
         map.addSource('itineraire-selectionne', {
           type: 'geojson',
           data: EMPTY_ROUTE,
         })
-
-        // ====================================================
-        // FOND DE CARTE
-        // ====================================================
 
         map.addLayer({
           id: 'fond-carte',
@@ -209,10 +301,6 @@ function CarteHopital({
             'background-color': '#E8E8D8',
           },
         })
-
-        // ====================================================
-        // 1. ENCEINTE
-        // ====================================================
 
         map.addLayer({
           id: 'enceinte-fill',
@@ -223,10 +311,6 @@ function CarteHopital({
             'fill-opacity': 1,
           },
         })
-
-        // ====================================================
-        // 2. ROUTES (POLYGONES)
-        // ====================================================
 
         map.addLayer({
           id: 'routes-fill',
@@ -248,10 +332,6 @@ function CarteHopital({
           },
         })
 
-        // ====================================================
-        // 3. JARDINS
-        // ====================================================
-
         map.addLayer({
           id: 'jardins-fill',
           type: 'fill',
@@ -262,35 +342,15 @@ function CarteHopital({
           },
         })
 
-        // Aucun contour ni étiquette supplémentaire pour les jardins.
-
-        // ====================================================
-        // 4. PARKINGS
-        // ====================================================
-
         map.addLayer({
-          id: 'parkings-fill',
-          type: 'fill',
-          source: 'parkings',
-          paint: {
-            'fill-color': 'white',
-            'fill-opacity': 1,
-          },
-        })
-
-        map.addLayer({
-          id: 'parkings-outline',
+          id: 'jardins-outline',
           type: 'line',
-          source: 'parkings',
+          source: 'jardins',
           paint: {
-            'line-color': '#8D8D8D',
-            'line-width': 1.13,
+            'line-color': '#5FA844',
+            'line-width': 0.57,
           },
         })
-
-        // ====================================================
-        // 5. BÂTIMENTS
-        // ====================================================
 
         const couleurContourBatiment: maplibregl.ExpressionSpecification = [
           'match',
@@ -304,11 +364,23 @@ function CarteHopital({
         ]
 
         map.addLayer({
-          id: 'batiments-fill',
+          id: 'batiments-ombre',
           type: 'fill',
           source: 'batiments',
           paint: {
             'fill-color': '#3A3A3A',
+            'fill-opacity': 0.45,
+            'fill-translate': [1.6, 1.6],
+            'fill-translate-anchor': 'map',
+          },
+        })
+
+        map.addLayer({
+          id: 'batiments-fill',
+          type: 'fill',
+          source: 'batiments',
+          paint: {
+            'fill-color': FILL_BATIMENT,
             'fill-opacity': 1,
           },
         })
@@ -323,21 +395,60 @@ function CarteHopital({
           },
         })
 
-        // ====================================================
-        // 6. BORDURES DES ROUTES
-        // LIGNE BLANCHE EN TIRETS
-        // ====================================================
+        map.addLayer({
+          id: 'parkings-fill',
+          type: 'fill',
+          source: 'parkings',
+          paint: {
+            'fill-color': '#E9E9E4',
+            'fill-opacity': 1,
+          },
+        })
+
+        map.addLayer({
+          id: 'parkings-hachures',
+          type: 'fill',
+          source: 'parkings',
+          paint: {
+            'fill-pattern': 'hachures-parking',
+          },
+        })
+
+        map.addLayer({
+          id: 'parkings-outline',
+          type: 'line',
+          source: 'parkings',
+          paint: {
+            'line-color': '#8D8D8D',
+            'line-width': 1.13,
+          },
+        })
+
+        map.addLayer({
+          id: 'parkings-labels',
+          type: 'symbol',
+          source: 'parkings',
+          layout: {
+            'text-field': ['to-string', ['coalesce', ['get', 'nom'], '']],
+            'text-font': FONT_BOLD,
+            'text-size': 9.3,
+            'text-allow-overlap': false,
+          },
+          paint: {
+            'text-color': '#333333',
+            'text-halo-color': '#FFFFFF',
+            'text-halo-width': 2.5,
+          },
+        })
 
         map.addLayer({
           id: 'bordures-routes-lines',
           type: 'line',
           source: 'bordures-routes',
-
           layout: {
             'line-cap': 'butt',
             'line-join': 'round',
           },
-
           paint: {
             'line-color': '#FFFFFF',
             'line-width': 2,
@@ -346,35 +457,25 @@ function CarteHopital({
           },
         })
 
-        // ====================================================
-        // 7. LIMITES
-        // ====================================================
-
         map.addLayer({
           id: 'limites-lines',
           type: 'line',
           source: 'limites',
           paint: {
-            'line-color': 'black',
+            'line-color': '#1D1D1D',
             'line-width': 2.65,
             'line-opacity': 1,
           },
         })
 
-        // ====================================================
-        // 8. ITINÉRAIRES EXISTANTS
-        // ====================================================
-
         map.addLayer({
           id: 'itineraires-lines',
           type: 'line',
           source: 'itineraires',
-
           layout: {
             'line-cap': 'round',
             'line-join': 'round',
           },
-
           paint: {
             'line-color': '#2563eb',
             'line-width': 2.5,
@@ -382,19 +483,30 @@ function CarteHopital({
           },
         })
 
-        // ====================================================
-        // 9. SERVICES
-        // ====================================================
-
         map.addLayer({
           id: 'services-circles',
           type: 'circle',
           source: 'services',
           paint: {
-            'circle-radius': 5,
+            'circle-radius': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              16, 2.5,
+              18, 4.5,
+              20, 7,
+              22, 9,
+            ],
             'circle-color': 'blue',
             'circle-stroke-color': 'white',
-            'circle-stroke-width': 1,
+            'circle-stroke-width': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              16, 0.5,
+              20, 1.5,
+              22, 2,
+            ],
           },
         })
 
@@ -402,20 +514,37 @@ function CarteHopital({
           id: 'services-labels',
           type: 'symbol',
           source: 'services',
-
+          minzoom: 17.5,
           layout: {
             'text-field': [
-              'coalesce',
-              ['get', 'nom'],
-              ['get', 'abr'],
-              'Service',
+              'step',
+              ['zoom'],
+              ['coalesce', ['get', 'abr'], ['get', 'nom'], 'Service'],
+              19,
+              ['coalesce', ['get', 'nom'], ['get', 'abr'], 'Service'],
             ],
-            'text-anchor': 'left',
-            'text-offset': [0.8, 0],
-            'text-size': 9,
+            'text-font': FONT_BOLD,
+            'text-size': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              17.5, 8,
+              19, 10,
+              21, 13,
+            ],
+            'text-max-width': 8,
+            'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+            'text-radial-offset': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              17.5, 0.6,
+              21, 1,
+            ],
+            'text-justify': 'auto',
             'text-allow-overlap': false,
+            'text-padding': 3,
           },
-
           paint: {
             'text-color': '#393939',
             'text-halo-color': '#E8E8D8',
@@ -423,20 +552,54 @@ function CarteHopital({
           },
         })
 
-        // ====================================================
-        // ITINÉRAIRE DU SERVICE SÉLECTIONNÉ
-        // ====================================================
+        if (pointsCles) {
+          map.addLayer({
+            id: 'points-cles',
+            type: 'symbol',
+            source: 'points-cles',
+            layout: {
+              'icon-image': [
+                'match',
+                ['get', 'type'],
+                'heliport', 'pc-heliport',
+                'vous_etes_ici', 'pc-vous-etes-ici',
+                'sortie', 'pc-fleche',
+                'entree', 'pc-fleche',
+                'pc-fleche',
+              ],
+              'icon-rotate': [
+                'match',
+                ['get', 'type'],
+                'entree', -60,
+                0,
+              ],
+              'icon-rotation-alignment': 'map',
+              'icon-allow-overlap': true,
+              'text-field': [
+                'case',
+                ['==', ['get', 'type'], 'heliport'],
+                ['to-string', ['get', 'libelle']],
+                '',
+              ],
+              'text-font': FONT_BOLD,
+              'text-size': 14.7,
+              'text-anchor': 'center',
+              'text-allow-overlap': true,
+            },
+            paint: {
+              'text-color': '#4A4A4A',
+            },
+          })
+        }
 
         map.addLayer({
           id: 'itineraire-selectionne-outline',
           type: 'line',
           source: 'itineraire-selectionne',
-
           layout: {
             'line-cap': 'round',
             'line-join': 'round',
           },
-
           paint: {
             'line-color': '#ffffff',
             'line-width': 10,
@@ -448,22 +611,16 @@ function CarteHopital({
           id: 'itineraire-selectionne-line',
           type: 'line',
           source: 'itineraire-selectionne',
-
           layout: {
             'line-cap': 'round',
             'line-join': 'round',
           },
-
           paint: {
             'line-color': '#ef4444',
             'line-width': 6,
             'line-opacity': 1,
           },
         })
-
-        // ====================================================
-        // POPUPS
-        // ====================================================
 
         const afficherPopup = (
           event: maplibregl.MapMouseEvent,
@@ -474,11 +631,9 @@ function CarteHopital({
           })
 
           const feature = features[0]
-
           if (!feature?.properties) return
 
           const properties = feature.properties
-
           const nom =
             properties.nom ||
             properties.abr ||
@@ -500,52 +655,13 @@ function CarteHopital({
             .join('\n')
 
           new maplibregl.Popup({
-            closeButton: true,
+            closeButton: false,
             closeOnClick: true,
           })
             .setLngLat(event.lngLat)
             .setText(details)
             .addTo(map)
         }
-
-        // Popups bâtiments
-        map.on('click', 'batiments-fill', (event) => {
-          afficherPopup(event, 'batiments-fill')
-        })
-
-        // Popups enceinte
-        map.on('click', 'enceinte-fill', (event) => {
-          afficherPopup(event, 'enceinte-fill')
-        })
-
-        // Popups routes
-        map.on('click', 'routes-fill', (event) => {
-          afficherPopup(event, 'routes-fill')
-        })
-
-        // Popups jardins
-        map.on('click', 'jardins-fill', (event) => {
-          afficherPopup(event, 'jardins-fill')
-        })
-
-        // Popups parkings
-        map.on('click', 'parkings-fill', (event) => {
-          afficherPopup(event, 'parkings-fill')
-        })
-
-        // Popups services
-        map.on('click', 'services-circles', (event) => {
-          afficherPopup(event, 'services-circles')
-        })
-
-        // Popups itinéraires
-        map.on('click', 'itineraires-lines', (event) => {
-          afficherPopup(event, 'itineraires-lines')
-        })
-
-        // ====================================================
-        // CURSEUR INTERACTIF
-        // ====================================================
 
         const interactiveLayers = [
           'batiments-fill',
@@ -558,6 +674,10 @@ function CarteHopital({
         ]
 
         interactiveLayers.forEach((layerId) => {
+          map.on('click', layerId, (event) => {
+            afficherPopup(event, layerId)
+          })
+
           map.on('mouseenter', layerId, () => {
             map.getCanvas().style.cursor = 'pointer'
           })
@@ -579,33 +699,29 @@ function CarteHopital({
     })
 
     map.on('error', (event) => {
+      const message = event.error?.message || ''
+      if (message.includes('.pbf') || message.includes('glyph')) {
+        return
+      }
       console.error('Erreur MapLibre :', event.error)
     })
 
-    // ========================================================
-    // NETTOYAGE
-    // ========================================================
-
     return () => {
       controller.abort()
-
       setMapReady(false)
 
       destinationMarkerRef.current?.remove()
       destinationMarkerRef.current = null
 
-      map.remove()
+      if (map.getStyle()) {
+        map.remove()
+      }
       mapRef.current = null
     }
   }, [])
 
-  // ==========================================================
-  // CHARGEMENT DE L'ITINÉRAIRE DU SERVICE SÉLECTIONNÉ
-  // ==========================================================
-
   useEffect(() => {
     const map = mapRef.current
-
     if (!map || !mapReady) return
 
     const routeSource = map.getSource(
@@ -614,23 +730,17 @@ function CarteHopital({
 
     if (!routeSource) return
 
-    // Aucun service sélectionné
     if (serviceId === null || serviceId === undefined) {
       routeSource.setData(EMPTY_ROUTE)
-
       destinationMarkerRef.current?.remove()
       destinationMarkerRef.current = null
-
       return
     }
 
     const selectedServiceId = serviceId
     const controller = new AbortController()
 
-    // Effacer l'ancien itinéraire
     routeSource.setData(EMPTY_ROUTE)
-
-    // Supprimer l'ancien marqueur
     destinationMarkerRef.current?.remove()
     destinationMarkerRef.current = null
 
@@ -648,13 +758,11 @@ function CarteHopital({
           GeoJsonProperties
         > = {
           type: 'Feature',
-
           properties: {
             service_id: resultat.service_id,
             service_nom: resultat.service_nom,
             distance_metres: resultat.distance_metres,
           },
-
           geometry: resultat.geometry,
         }
 
@@ -666,10 +774,8 @@ function CarteHopital({
         routeSource.setData(routeGeoJSON)
 
         const coordinates = resultat.geometry.coordinates
-
         if (coordinates.length === 0) return
 
-        // Dernier point = destination
         const destination = coordinates[
           coordinates.length - 1
         ] as [number, number]
@@ -693,16 +799,13 @@ function CarteHopital({
 
         destinationMarkerRef.current = marker
 
-        // Ajuster la carte à l'itinéraire
         const bounds = new maplibregl.LngLatBounds(
           coordinates[0] as [number, number],
           coordinates[0] as [number, number],
         )
 
         coordinates.forEach((coordinate) => {
-          bounds.extend(
-            coordinate as [number, number],
-          )
+          bounds.extend(coordinate as [number, number])
         })
 
         map.fitBounds(bounds, {
@@ -712,19 +815,17 @@ function CarteHopital({
             left: 80,
             right: 80,
           },
-
           maxZoom: 19,
           duration: 900,
         })
       } catch (error) {
         if (!controller.signal.aborted) {
           console.error(
-            "Impossible de récupérer cet itinéraire :",
+            'Impossible de récupérer cet itinéraire :',
             error,
           )
 
           routeSource.setData(EMPTY_ROUTE)
-
           destinationMarkerRef.current?.remove()
           destinationMarkerRef.current = null
         }
@@ -737,10 +838,6 @@ function CarteHopital({
       controller.abort()
     }
   }, [serviceId, mapReady])
-
-  // ==========================================================
-  // AFFICHAGE
-  // ==========================================================
 
   return (
     <div
